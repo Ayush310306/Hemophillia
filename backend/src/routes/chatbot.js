@@ -1,0 +1,246 @@
+const express = require("express");
+const authMiddleware = require("../middleware/auth");
+const ScreeningSession = require("../models/ScreeningSession");
+
+const router = express.Router();
+
+function computeScoreAndRisk(payload) {
+  let score = 0;
+  let emergencyFlag = false;
+  let strongSuspicionFlag = false;
+
+  const {
+    q1EmergencySymptoms = [],
+    q2BleedMinorCuts,
+    q3DentalSurgeryBleeding,
+    q4Bruises,
+    q5MuscleSwelling,
+    q6JointSwelling,
+    q8JointWarmthTightness,
+    q9BloodUrineStool,
+    q10FamilyHistory,
+    q10MaleRelativeFlag,
+    q11HeavyMenstrual,
+    q12PreviousTesting,
+    q12FactorLow,
+  } = payload;
+
+  // STEP 1: Emergency Triage (Q1)
+  if (Array.isArray(q1EmergencySymptoms) && q1EmergencySymptoms.length > 0) {
+    emergencyFlag = true;
+  }
+
+  if (!emergencyFlag) {
+    // STEP 2: Prolonged Bleeding Pattern
+    // Q2
+    if (q2BleedMinorCuts === "Never") score += 0;
+    if (q2BleedMinorCuts === "Sometimes") score += 1;
+    if (q2BleedMinorCuts === "Often") score += 2;
+
+    // Q3
+    if (q3DentalSurgeryBleeding === "Yes") score += 2;
+    else if (q3DentalSurgeryBleeding === "Not sure") score += 1;
+
+    // STEP 3: Bruising & Muscle Bleeds
+    // Q4
+    if (q4Bruises === "Never") score += 0;
+    if (q4Bruises === "Sometimes") score += 1;
+    if (q4Bruises === "Often") score += 2;
+
+    // Q5
+    if (q5MuscleSwelling === "Yes") score += 2;
+
+    // STEP 4: Joint Bleeding Pattern
+    // Q6 + Q8
+    if (q6JointSwelling === "Yes") {
+      score += 2;
+      if (q8JointWarmthTightness === "Yes") {
+        score += 1;
+      }
+    }
+
+    // STEP 5: Blood in Urine/Stool
+    if (q9BloodUrineStool === "Yes") {
+      score += 2;
+    }
+
+    // STEP 6: Family History
+    if (q10FamilyHistory === "Yes") score += 2;
+    else if (q10FamilyHistory === "Unknown") score += 1;
+    if (q10MaleRelativeFlag) {
+      strongSuspicionFlag = true;
+    }
+
+    // STEP 7: Female-specific (Q11)
+    if (q11HeavyMenstrual === "Yes") score += 1;
+
+    // STEP 8: Previous Testing (Q12)
+    if (q12PreviousTesting === "Yes" && q12FactorLow === "Yes") {
+      strongSuspicionFlag = true;
+    }
+  }
+
+  // FINAL DECISION LOGIC
+  let riskLevel = "Low";
+  let recommendation = "";
+  const suggestedTests = [
+    "Complete Blood Count (CBC)",
+    "Prothrombin Time (PT/INR)",
+    "Activated Partial Thromboplastin Time (aPTT)",
+    "Factor VIII level",
+    "Factor IX level",
+  ];
+
+  if (emergencyFlag) {
+    riskLevel = "Emergency";
+    recommendation =
+      "URGENT MEDICAL ATTENTION REQUIRED. Please go to the nearest hospital or emergency department immediately.";
+  } else {
+    if (score <= 3) {
+      riskLevel = "Low";
+      recommendation =
+        "Low likelihood of hemophilia based on your answers. If symptoms persist or worsen, please consult a doctor.";
+    } else if (score >= 4 && score <= 7) {
+      riskLevel = "Moderate";
+      recommendation =
+        "Moderate likelihood of a bleeding disorder. You should consult a hematologist and consider lab tests.";
+    } else if (score >= 8) {
+      riskLevel = "High";
+      recommendation =
+        "High likelihood of a bleeding disorder. Please visit a Hemophilia Treatment Centre or hematologist as soon as possible for full evaluation.";
+    }
+  }
+
+  return {
+    emergencyFlag,
+    score,
+    riskLevel,
+    strongSuspicionFlag,
+    recommendation,
+    suggestedTests,
+  };
+}
+
+// POST /api/chatbot/screening
+router.post("/screening", authMiddleware, async (req, res) => {
+  try {
+    const payload = req.body || {};
+    const {
+      q1EmergencySymptoms = [],
+      q2BleedMinorCuts,
+      q3DentalSurgeryBleeding,
+      q4Bruises,
+      q5MuscleSwelling,
+      q6JointSwelling,
+      q7JointsList = [],
+      q8JointWarmthTightness,
+      q9BloodUrineStool,
+      q10FamilyHistory,
+      q10MaleRelativeFlag = false,
+      q11HeavyMenstrual,
+      q12PreviousTesting,
+      q12FactorLow,
+    } = payload;
+
+    const {
+      emergencyFlag,
+      score,
+      riskLevel,
+      strongSuspicionFlag,
+      recommendation,
+      suggestedTests,
+    } = computeScoreAndRisk(payload);
+
+    const summaryParts = [];
+    summaryParts.push(`Risk level: ${riskLevel}`);
+    if (emergencyFlag) {
+      summaryParts.push("Emergency symptoms present.");
+    }
+    if (q2BleedMinorCuts && q2BleedMinorCuts !== "Never") {
+      summaryParts.push(`Prolonged bleeding after minor cuts: ${q2BleedMinorCuts}.`);
+    }
+    if (q3DentalSurgeryBleeding && q3DentalSurgeryBleeding !== "No") {
+      summaryParts.push(
+        `Bleeding after dental/surgery: ${q3DentalSurgeryBleeding}.`
+      );
+    }
+    if (q4Bruises && q4Bruises !== "Never") {
+      summaryParts.push(`Bruising tendency: ${q4Bruises}.`);
+    }
+    if (q6JointSwelling === "Yes") {
+      summaryParts.push("History of joint swelling without significant trauma.");
+    }
+    if (q9BloodUrineStool === "Yes") {
+      summaryParts.push("History of blood in urine or stool.");
+    }
+    if (q10FamilyHistory && q10FamilyHistory !== "No") {
+      summaryParts.push(`Family history of bleeding disorder: ${q10FamilyHistory}.`);
+    }
+    if (strongSuspicionFlag) {
+      summaryParts.push("Additional strong suspicion factors present (family/genetic testing).");
+    }
+
+    const summaryText = summaryParts.join(" ");
+
+    const session = await ScreeningSession.create({
+      userId: req.userId,
+      q1EmergencySymptoms,
+      q2BleedMinorCuts,
+      q3DentalSurgeryBleeding,
+      q4Bruises,
+      q5MuscleSwelling,
+      q6JointSwelling,
+      q7JointsList,
+      q8JointWarmthTightness,
+      q9BloodUrineStool,
+      q10FamilyHistory,
+      q10MaleRelativeFlag,
+      q11HeavyMenstrual,
+      q12PreviousTesting,
+      q12FactorLow,
+      emergencyFlag,
+      totalScore: score,
+      riskLevel,
+      strongSuspicionFlag,
+      summaryText,
+      recommendation,
+      suggestedTests,
+    });
+
+    res.status(201).json({
+      id: session._id,
+      emergencyFlag,
+      totalScore: score,
+      riskLevel,
+      strongSuspicionFlag,
+      recommendation,
+      suggestedTests,
+      summaryText,
+      disclaimer:
+        "This chatbot provides screening guidance and does not replace medical diagnosis.",
+    });
+  } catch (err) {
+    console.error("Chatbot screening error:", err);
+    res.status(500).json({ message: "Failed to process screening" });
+  }
+});
+
+// GET /api/chatbot/screening/:id
+router.get("/screening/:id", authMiddleware, async (req, res) => {
+  try {
+    const session = await ScreeningSession.findOne({
+      _id: req.params.id,
+      userId: req.userId,
+    });
+    if (!session) {
+      return res.status(404).json({ message: "Screening session not found" });
+    }
+    res.json(session);
+  } catch (err) {
+    console.error("Fetch screening error:", err);
+    res.status(500).json({ message: "Failed to fetch screening session" });
+  }
+});
+
+module.exports = router;
+
