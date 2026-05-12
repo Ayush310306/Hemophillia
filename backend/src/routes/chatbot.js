@@ -1,4 +1,5 @@
 const express = require("express");
+const axios = require("axios");
 const authMiddleware = require("../middleware/auth");
 const ScreeningSession = require("../models/ScreeningSession");
 
@@ -239,6 +240,112 @@ router.get("/screening/:id", authMiddleware, async (req, res) => {
   } catch (err) {
     console.error("Fetch screening error:", err);
     res.status(500).json({ message: "Failed to fetch screening session" });
+  }
+});
+
+async function generateHemophiliaAnswer({ apiKey, promptText }) {
+  const modelsToTry = [
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+    "gemini-3-flash-preview",
+    "gemini-3.1-pro-preview",
+    "gemini-3.1-flash-lite-preview",
+  ];
+
+  let lastError = null;
+
+  for (const model of modelsToTry) {
+    const url =
+      "https://generativelanguage.googleapis.com/v1beta/models/" +
+      encodeURIComponent(model) +
+      ":generateContent?key=" +
+      encodeURIComponent(apiKey);
+
+    try {
+      const response = await axios.post(url, {
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: promptText }],
+          },
+        ],
+      });
+
+      const candidate = response.data?.candidates?.[0];
+      const parts = candidate?.content?.parts || [];
+      const answerText = parts.map((p) => p.text || "").join(" ").trim();
+
+      if (answerText) return { answerText, modelUsed: model };
+
+      lastError = new Error("Empty response from model: " + model);
+    } catch (err) {
+      const status = err?.response?.status;
+      const apiStatus = err?.response?.data?.error?.status;
+
+      // If the model isn't available for this key/project, try the next.
+      if (status === 404 || apiStatus === "NOT_FOUND") {
+        lastError = err;
+        continue;
+      }
+
+      throw err;
+    }
+  }
+
+  const e = new Error("No available Gemini model found for this API key.");
+  e.cause = lastError;
+  throw e;
+}
+
+// POST /api/chatbot/ask-hemophilia
+// Educational Q&A powered by Gemini, limited to hemophilia topics.
+router.post("/ask-hemophilia", authMiddleware, async (req, res) => {
+  try {
+    const { question } = req.body || {};
+    if (!question || typeof question !== "string") {
+      return res.status(400).json({ message: "Question is required." });
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res
+        .status(500)
+        .json({ message: "AI service is not configured. Please try later." });
+    }
+
+    const systemPrompt =
+      "You are a medical information assistant specialized in hemophilia and inherited bleeding disorders. " +
+      "Only answer questions that are clearly related to hemophilia, bleeding disorders, or this app's screening and care guidance. " +
+      "If a question is outside this scope, politely say you can only answer questions about hemophilia and recommend consulting a doctor for other topics. " +
+      "Base your answers strictly on information from verified, reputable sources such as the World Federation of Hemophilia (WFH), " +
+      "the World Health Organization (WHO), the Centers for Disease Control and Prevention (CDC), and peer‑reviewed hematology guidelines. " +
+      "If you are not reasonably confident about something, explicitly say you are not sure and advise the user to speak to a hematologist or specialist. " +
+      "Use clear, plain language suitable for patients and caregivers. Keep answers concise (no more than three short paragraphs). " +
+      "Where appropriate, refer to the type of source (for example: 'According to WFH guidelines' or 'Based on CDC information'), " +
+      "but do not invent specific article titles, authors, or URLs.";
+
+    const promptText =
+      systemPrompt +
+      "\n\nUser question about hemophilia:\n\n" +
+      question.trim() +
+      "\n\nRemember: answer only if it is about hemophilia or bleeding disorders; otherwise, say it is out of scope.";
+
+    const { answerText, modelUsed } = await generateHemophiliaAnswer({
+      apiKey,
+      promptText,
+    });
+
+    res.json({
+      answer: answerText,
+      model: modelUsed,
+      disclaimer:
+        "This AI answer is for hemophilia education only and does not replace diagnosis or treatment from a qualified medical professional.",
+    });
+  } catch (err) {
+    console.error("Gemini hemophilia Q&A error:", err.response?.data || err);
+    res
+      .status(500)
+      .json({ message: "Failed to get an answer from the AI service." });
   }
 });
 

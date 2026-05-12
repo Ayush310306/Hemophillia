@@ -422,44 +422,285 @@ const ChatbotScreen = () => {
   };
 
   return (
-    <div className="card">
-      <div className="card-header">
-        <h2 className="card-title">Symptom Self-Assessment</h2>
-        <p className="card-subtitle">
-          Answer a few questions so we can estimate your likelihood of hemophilia
-          and suggest next steps.
-        </p>
+  <div className="chatbot-page">
+    <div className="chatbot-glass">
+
+      <h1 className="chatbot-title">Symptom Self-Assessment</h1>
+      <p className="chatbot-subtitle">
+        Answer a few questions so we can estimate your likelihood of hemophilia
+        and suggest next steps.
+      </p>
+
+      {/* Progress Bar */}
+      <div className="progress-bar">
+        <div
+          className="progress-fill"
+          style={{ width: `${((step + 1) / 7) * 100}%` }}
+        />
       </div>
+
       {renderStep()}
-      {error && (
-        <div style={{ color: "red", fontSize: "0.85rem", marginTop: "0.5rem" }}>
-          {error}
-        </div>
-      )}
+
+      {error && <div className="error-box">{error}</div>}
+
       <div className="btn-row">
         <button
           type="button"
-          className="btn btn-secondary"
+          className="secondary"
           onClick={handleBack}
           disabled={step === 0}
         >
           Back
         </button>
+
         <button
           type="button"
-          className="btn btn-primary"
+          className="primary"
           onClick={handleNext}
           disabled={saving}
         >
           {step === 6 ? (saving ? "Submitting..." : "Finish") : "Next"}
         </button>
       </div>
-      <p className="disclaimer">
-        This chatbot provides screening guidance and does not replace medical
-        diagnosis.
-      </p>
+
+      <div className="chatbot-disclaimer">
+        This chatbot provides screening guidance and does not replace medical diagnosis.
+      </div>
+
     </div>
-  );
+
+    <style>{`
+
+      .chatbot-page {
+        min-height: 100vh;
+        width: 100%;
+        padding: 80px 20px;
+        background-image: url("/images/login-bg.png");
+        background-size: cover;
+        background-position: center;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+
+      .chatbot-glass {
+        width: 900px;
+        max-width: 95%;
+        padding: 60px;
+        border-radius: 32px;
+        background: rgba(255,255,255,0.15);
+        backdrop-filter: blur(30px);
+        -webkit-backdrop-filter: blur(30px);
+        border: 1px solid rgba(255,255,255,0.3);
+        box-shadow: 0 50px 120px rgba(0,0,0,0.3);
+      }
+
+      .chatbot-title {
+        font-size: 32px;
+        font-weight: 600;
+        color: black;
+        margin-bottom: 10px;
+      }
+
+      .chatbot-subtitle {
+        color: black;
+        margin-bottom: 25px;
+      }
+
+      .progress-bar {
+        width: 100%;
+        height: 6px;
+        background: rgba(255,255,255,0.2);
+        border-radius: 10px;
+        margin-bottom: 30px;
+      }
+
+      .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg,#4a7dfc,#5f8dff);
+        border-radius: 10px;
+        transition: width 0.3s ease;
+      }
+
+      .question-title {
+        font-size: 20px;
+        color: black;
+        margin-bottom: 12px;
+        margin-top: 10px;
+      }
+
+      .chip-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+
+      .chip {
+        padding: 8px 16px;
+        border-radius: 30px;
+        border: 1px solid rgba(255,255,255,0.4);
+        background: rgba(255,255,255,0.2);
+        color: black;
+        font-size: 18px;
+        cursor: pointer;
+        transition: 0.3s ease;
+      }
+
+      .chip:hover {
+        background: rgba(255,255,255,0.3);
+      }
+
+      .chip.selected {
+        background: linear-gradient(90deg,#4a7dfc,#5f8dff);
+        border: none;
+        box-shadow: 0 8px 25px rgba(74,125,252,0.5);
+      }
+
+      .radio-group label {
+        display: block;
+        color: black;
+        font-size: 19px;
+        margin-bottom: 8px;
+        cursor: pointer;
+      }
+
+      .radio-group input {
+        margin-right: 6px;
+        accent-color: #4a7dfc;
+      }
+
+      .btn-row {
+        margin-top: 35px;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .secondary {
+        padding: 12px 26px;
+        border-radius: 40px;
+        background: rgba(255,255,255,0.2);
+        border: 1px solid rgba(255,255,255,0.4);
+        color: black;
+        height: 48px;
+          font-size: 18px;
+        cursor: pointer;
+      }
+
+      .primary {
+        padding: 12px 32px;
+        border-radius: 40px;
+        border: none;
+        background: linear-gradient(90deg,#4a7dfc,#5f8dff);
+        color: black;
+        font-weight: 500;
+        cursor: pointer;
+        height: 48px;
+          font-size: 18px;
+        box-shadow: 0 15px 35px rgba(74,125,252,0.4);
+      }
+
+      .primary:hover {
+        transform: translateY(-2px);
+      }
+
+      .error-box {
+        margin-top: 15px;
+        color: #ff6b6b;
+      }
+
+      .chatbot-disclaimer {
+        margin-top: 25px;
+        font-size: 17px;
+        color: black;
+      }
+
+     /* ================= MOBILE ================= */
+
+@media (max-width:768px){
+
+.chatbot-page{
+padding:40px 15px;
+align-items:flex-start;
+}
+
+.chatbot-glass{
+padding:24px 18px;
+border-radius:20px;
+}
+
+/* TITLE */
+
+.chatbot-title{
+font-size:22px;
+}
+
+.chatbot-subtitle{
+font-size:14px;
+margin-bottom:18px;
+}
+
+/* PROGRESS BAR */
+
+.progress-bar{
+height:5px;
+margin-bottom:20px;
+}
+
+/* QUESTION */
+
+.question-title{
+font-size:16px;
+margin-bottom:8px;
+}
+
+/* CHIPS */
+
+.chip{
+font-size:13px;
+padding:6px 12px;
+}
+
+/* RADIO OPTIONS */
+
+.radio-group label{
+font-size:14px;
+margin-bottom:6px;
+}
+
+/* BUTTONS */
+
+.btn-row{
+flex-direction:column;
+gap:10px;
+margin-top:25px;
+}
+
+.primary,
+.secondary{
+width:100%;
+height:42px;
+font-size:14px;
+}
+
+/* DISCLAIMER */
+
+.chatbot-disclaimer{
+font-size:12px;
+margin-top:18px;
+}
+
+/* ERROR */
+
+.error-box{
+font-size:13px;
+}
+
+}
+
+    `}</style>
+  </div>
+);
 };
 
 export default ChatbotScreen;

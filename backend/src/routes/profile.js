@@ -42,6 +42,9 @@ router.post("/consent", authMiddleware, async (req, res) => {
 router.post("/patient-profile", authMiddleware, async (req, res) => {
   try {
     const data = req.body;
+    const generatePatientId = () => {
+      return "PAT" + Math.floor(100000 + Math.random() * 900000);
+    };
 
     const isValidIndianMobile = (v) => typeof v === "string" && /^\d{10}$/.test(v);
     const isValidPin = (v) => typeof v === "string" && /^\d{6}$/.test(v);
@@ -79,6 +82,9 @@ router.post("/patient-profile", authMiddleware, async (req, res) => {
     }
 
     Object.assign(profile, data, { userId: req.userId });
+    if (!profile.patientId) {
+      profile.patientId = generatePatientId();
+    }
 
     await profile.save();
 

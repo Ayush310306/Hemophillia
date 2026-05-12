@@ -8,9 +8,8 @@ const hemophiliaDetailsSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
-    patientProfileId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "PatientProfile",
+    patientId: {
+      type: String,
     },
     // Clinical classification
     type: { type: String, enum: ["A", "B", "C", "Unknown"], default: "Unknown" },
