@@ -1,4 +1,23 @@
+
+
 const mongoose = require("mongoose");
+const DATA_KEY_ID = require("../../config/dataKey");
+
+const encryptedString = {
+  type: String,
+  encrypt: {
+    keyId: [DATA_KEY_ID],
+    algorithm: "AEAD_AES_256_CBC_HMAC_SHA_512-Random",
+  },
+};
+
+const encryptedStringArray = {
+  type: [String],
+  encrypt: {
+    keyId: [DATA_KEY_ID],
+    algorithm: "AEAD_AES_256_CBC_HMAC_SHA_512-Random",
+  },
+};
 
 const hemophiliaDetailsSchema = new mongoose.Schema(
   {
@@ -8,34 +27,100 @@ const hemophiliaDetailsSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
+
     patientId: {
       type: String,
     },
-    // Clinical classification
-    type: { type: String, enum: ["A", "B", "C", "Unknown"], default: "Unknown" },
-    severity: {
-      type: String,
-      enum: ["Mild", "Moderate", "Severe", "Unknown"],
-      default: "Unknown",
+
+    consultingDoctorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
     },
-    ageAtDiagnosis: { type: Number },
-    // Family / therapy
-    familyHistory: { type: String },
-    geneticTestingDone: { type: String },
-    currentFactorTherapy: { type: String },
-    otherMedications: { type: String },
+
+    // Basic hemophilia information
+    type: encryptedString,
+
+    severity: encryptedString,
+
+    ageAtDiagnosis: {
+      type: Number,
+    },
+
+    familyHistory: encryptedString,
+
+    geneticTestingDone: encryptedString,
+
+    // Current treatment
+    currentFactorTherapy: encryptedString,
+
+    otherCurrentTreatment: encryptedString,
+
+    // Other medications - MULTIPLE values
+    otherMedications: encryptedStringArray,
+
+    otherMedicationDetails: encryptedString,
+
     // Bleeding pattern
-    jointsAffected: [{ type: String }],
-    targetJoint: { type: String },
-    bleedFrequency: { type: String },
-    lastBleedDate: { type: Date },
-    // Physiotherapy & mobility
-    underPhysiotherapy: { type: Boolean },
-    mobilityLimitation: { type: String },
-    assistiveDevices: { type: String },
+    bleedingPattern: encryptedString,
+
+    jointsAffected: encryptedStringArray,
+
+    targetJoint: encryptedString,
+
+    bleedFrequency: encryptedString,
+
+    lastBleedDate: {
+      type: Date,
+    },
+
+    otherBleedingDetails: encryptedString,
+
+    // Physiotherapy
+    underPhysiotherapy: {
+      type: Boolean,
+      default: null,
+    },
+
+    physiotherapyLocation: encryptedString,
+
+    physiotherapySessions: encryptedString,
+
+    physiotherapyDuration: encryptedString,
+
+    physiotherapyBodyPart: encryptedString,
+
+    physiotherapyTreatment: encryptedString,
+
+    physiotherapyEquipment: encryptedString,
+
+    physiotherapyHelping: encryptedString,
+
+    physiotherapyProblems: encryptedStringArray,
+
+    previousPhysiotherapy: {
+      type: Boolean,
+      default: null,
+    },
+
+    physiotherapyStoppedDate: {
+      type: Date,
+    },
+
+    physiotherapyStoppedReason: encryptedString,
+
+    // Mobility
+    mobilityLimitation: encryptedString,
+
+    assistiveDevices: encryptedString,
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    encryptionType: "csfle",
+  }
 );
 
-module.exports = mongoose.model("HemophiliaDetails", hemophiliaDetailsSchema);
-
+module.exports =
+  mongoose.models.HemophiliaDetails ||
+  mongoose.model("HemophiliaDetails", hemophiliaDetailsSchema);
